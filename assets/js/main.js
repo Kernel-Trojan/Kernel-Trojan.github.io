@@ -41,7 +41,8 @@
     var ctx = canvas.getContext("2d");
     var css = getComputedStyle(document.documentElement);
     function tok(n) { return css.getPropertyValue(n).trim(); }
-    var C = { accent: tok("--accent"), amber: tok("--amber"), dim: tok("--dim"), line: tok("--line"), ink: tok("--ink") };
+    function readC() { return { accent: tok("--accent"), amber: tok("--amber"), dim: tok("--dim"), line: tok("--line"), ink: tok("--ink"), rgb: tok("--accent-rgb") }; }
+    var C = readC();
     var MONO = "JetBrains Mono, ui-monospace, Menlo, Consolas, monospace";
 
     var N = 24, S = 140, EPOCHS = 100, MA = 15;
@@ -100,7 +101,7 @@
 
       ctx.lineWidth = 1;
       for (var p = 1; p < N; p++) {
-        ctx.strokeStyle = "rgba(79, 209, 197, 0.22)";
+        ctx.strokeStyle = "rgba(" + C.rgb + ", 0.22)";
         ctx.beginPath();
         for (var s = 0; s <= step; s++) { var x = X(s), y = Y(paths[p][s]); s ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
         ctx.stroke();
@@ -124,7 +125,7 @@
         b = Math.max(0, Math.min(bins - 1, b)); counts[b]++; if (counts[b] > max) max = counts[b];
       }
       var hx = W - padR - histW, bh = (split - top - 8) / bins;
-      ctx.fillStyle = "rgba(79, 209, 197, 0.55)";
+      ctx.fillStyle = "rgba(" + C.rgb + ", 0.55)";
       for (b = 0; b < bins; b++) {
         if (!counts[b]) continue;
         var by = top + (bins - 1 - b) * bh;
@@ -169,6 +170,7 @@
     function refit() { if (canvas.clientWidth) { resize(); draw(); } }
     window.addEventListener("resize", refit);
     window.addEventListener("tabchange", refit);
+    window.addEventListener("themechange", function () { C = readC(); if (canvas.clientWidth) draw(); });
     document.addEventListener("visibilitychange", function () { document.hidden ? stop() : start(); });
     if ("IntersectionObserver" in window) {
       new IntersectionObserver(function (es) { visible = es[0].isIntersecting; if (visible) { refit(); start(); } else stop(); }).observe(canvas);
@@ -301,6 +303,26 @@
       .catch(function () { /* offline or blocked: the saved value stays */ });
   })();
 
+  /* ── Light / dark theme ──
+     The page starts with the saved choice or the system setting (see the script in <head>).
+     The button flips it and remembers it; without a saved choice, it follows system changes. */
+  var root = document.documentElement, meta = document.querySelector('meta[name="theme-color"]');
+  var themeBtn = document.querySelector("[data-theme-toggle]");
+  function applyTheme(t, save) {
+    root.dataset.theme = t;
+    if (save) { try { localStorage.setItem("theme", t); } catch (e) {} }
+    if (meta) meta.setAttribute("content", t === "light" ? "#F5F6F3" : "#0E1113");
+    if (themeBtn) themeBtn.setAttribute("aria-label", t === "light" ? "Switch to dark mode" : "Switch to light mode");
+    window.dispatchEvent(new CustomEvent("themechange", { detail: { theme: t } }));
+  }
+  function toggleTheme() { applyTheme(root.dataset.theme === "light" ? "dark" : "light", true); }
+  applyTheme(root.dataset.theme || "dark", false);
+  if (themeBtn) themeBtn.addEventListener("click", toggleTheme);
+  window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", function (e) {
+    var saved = null; try { saved = localStorage.getItem("theme"); } catch (x) {}
+    if (!saved) applyTheme(e.matches ? "light" : "dark", false);
+  });
+
   /* ── Command palette (Ctrl+K / ⌘K) ── */
   var commands = [
     { label: "Top", hint: "name", id: "top" },
@@ -309,7 +331,8 @@
     { label: "Competitive programming", hint: "section", id: "cp" },
     { label: "Projects", hint: "section", id: "projects" },
     { label: "PoRs", hint: "positions of responsibility", id: "pors" },
-    { label: "Contact", hint: "section", id: "contact" }
+    { label: "Contact", hint: "section", id: "contact" },
+    { label: "Toggle light / dark", hint: "theme", run: function () { toggleTheme(); } }
   ];
   /* projects and CP profiles are read from the page, so editing index.html is enough */
   document.querySelectorAll("#projects .proj").forEach(function (r) { commands.push({ label: r.dataset.name, hint: "repo ↗", href: r.dataset.href }); });
@@ -342,7 +365,7 @@
   function openPalette() { lastFocus = document.activeElement; palette.hidden = false; pInput.value = ""; pSel = 0; renderPalette(); pInput.focus(); }
   function closePalette(restore) { palette.hidden = true; if (restore !== false && lastFocus && lastFocus.focus) lastFocus.focus(); }
   function open(href) { if (href.indexOf("mailto:") === 0) location.href = href; else window.open(href, "_blank", "noopener"); }
-  function runCommand(c) { closePalette(false); if (c.id) goTo(c.id); else if (c.href) open(c.href); }
+  function runCommand(c) { closePalette(false); if (c.id) goTo(c.id); else if (c.href) open(c.href); else if (c.run) c.run(); }
 
   pInput.addEventListener("input", function () { pSel = 0; renderPalette(); });
   pInput.addEventListener("keydown", function (e) {

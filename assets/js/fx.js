@@ -16,7 +16,9 @@
     if (!cv || !cv.getContext) return;
     var ctx = cv.getContext("2d");
     var W, H, dpr, GAP, wells, parts, mouse = { x: -1e4, y: -1e4, on: 0 }, t = 0, running = false;
-    var ACC = "79, 209, 197", AMB = "242, 179, 61";
+    var ACC, AMB, DOT;
+    function readColors() { ACC = tok("--accent-rgb"); AMB = tok("--amber-rgb"); DOT = document.documentElement.dataset.theme === "light" ? 0.8 : 1; }
+    readColors();
 
     function setup() {
       dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -69,7 +71,7 @@
       for (var y = GAP / 2; y < H; y += GAP) {
         for (var x = GAP / 2; x < W; x += GAP) {
           var v = -field(x, y, pos).f;            /* 0 … ~1.4 */
-          var c = Math.min(1, v), a = 0.045 + Math.pow(c, 1.4) * 0.5;
+          var c = Math.min(1, v), a = (0.045 + Math.pow(c, 1.4) * 0.5) * DOT;
           var r = 1 + c * 1.5;
           ctx.fillStyle = "rgba(" + ACC + "," + a.toFixed(3) + ")";
           ctx.fillRect(x - r / 2, y - r / 2, r, r);
@@ -122,6 +124,7 @@
     var rt;
     window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(function () { setup(); if (reduceMotion) frame(0); }, 150); });
     document.addEventListener("visibilitychange", function () { document.hidden ? stop() : start(); });
+    window.addEventListener("themechange", function () { readColors(); if (reduceMotion) frame(0); });
     window.addEventListener("pointermove", function (e) { if (e.pointerType === "mouse") { mouse.x = e.clientX; mouse.y = e.clientY; } }, { passive: true });
     document.addEventListener("mouseleave", function () { mouse.x = -1e4; mouse.y = -1e4; });
   })();
