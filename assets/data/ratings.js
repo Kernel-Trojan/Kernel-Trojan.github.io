@@ -1,9 +1,9 @@
 /* Written by tools/update_ratings.py. Don't edit by hand. */
 window.RATINGS = {
-  "updated": "2026-12-27",
+  "updated": "2026-12-30",
   "codeforces": {
-    "rating": 1024,
-    "max": 1024,
+    "rating": 1057,
+    "max": 1057,
     "rank": "newbie"
   },
   "atcoder": null,
